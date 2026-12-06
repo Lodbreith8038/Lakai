@@ -26,6 +26,19 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            src-tauri/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm install
@@ -36,8 +49,30 @@ jobs:
           npm run check
           npm run build
 
+      - name: Cargo check backend
+        shell: pwsh
+        run: |
+          $out = cargo check --manifest-path src-tauri/Cargo.toml --message-format=short 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $errs = @($out | Where-Object { $_ -match 'error' })
+            if ($errs.Count -eq 0) { $errs = @($out | Where-Object { $_.ToString().Trim() -ne '' }) }
+            $errs | Select-Object -First 10 | ForEach-Object { Write-Host "::error::$($_.ToString())" }
+            exit 1
+          }
+
       - name: Build Tauri Windows app (.exe & NSIS installer)
-        run: npx --prefix frontend tauri build
+        shell: pwsh
+        run: |
+          $out = npx --prefix frontend tauri build 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $nonEmpty = @($out | Where-Object { $_.ToString().Trim() -ne '' })
+            $nonEmpty | Select-Object -Last 10 | ForEach-Object { Write-Host "::error::$($_.ToString())" }
+            exit 1
+          }
 
       - name: Upload lakai.exe and installer artifacts
         uses: actions/upload-artifact@v4
