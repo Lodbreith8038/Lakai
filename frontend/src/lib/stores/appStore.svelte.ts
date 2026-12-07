@@ -30,11 +30,12 @@ class AppStore {
   depProgress = $state<DependencyProgressEvent | null>(null);
 
   // Paso 1: Navegador y cuenta
-  selectedBrowser = $state<BrowserKind>('firefox');
+  selectedBrowser = $state<BrowserKind>('chrome');
   cookiesFile = $state<string | undefined>(undefined);
   playlistUrl = $state<string>(LIKED_MUSIC_URL);
   accountInfo = $state<AccountInfo | null>(null);
   waitingAccountSwitch = $state(false);
+  integratedLoginOpen = $state(false);
 
   // Paso 2: Opciones y carpeta
   analysis = $state<PlaylistAnalysis | null>(null);
@@ -131,7 +132,38 @@ class AppStore {
     }
 
     this.view = 'account';
+    try {
+      this.selectedBrowser = await lakaiClient.detectDefaultBrowser();
+    } catch {
+      this.selectedBrowser = 'chrome';
+    }
     await this.checkBrowserAccount();
+  }
+
+  async openIntegratedLogin(): Promise<void> {
+    try {
+      await lakaiClient.openIntegratedLogin();
+      this.integratedLoginOpen = true;
+    } catch (err) {
+      this.captureError(err);
+    }
+  }
+
+  async captureIntegratedLogin(): Promise<void> {
+    this.loading = true;
+    try {
+      const [cookiePath, info] = await lakaiClient.captureIntegratedCookies(this.selectedBrowser);
+      this.cookiesFile = cookiePath;
+      this.accountInfo = info;
+      this.integratedLoginOpen = false;
+      if (info.authenticated) {
+        this.waitingAccountSwitch = false;
+      }
+    } catch (err) {
+      this.captureError(err);
+    } finally {
+      this.loading = false;
+    }
   }
 
   async checkBrowserAccount(): Promise<void> {

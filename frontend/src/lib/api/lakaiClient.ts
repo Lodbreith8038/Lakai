@@ -61,12 +61,24 @@ export class LakaiClient {
     return this.call('install_missing_dependencies', {}, 'Instalación de dependencias');
   }
 
+  detectDefaultBrowser(): Promise<BrowserKind> {
+    return this.call('detect_default_browser', {}, 'Detección de navegador predeterminado');
+  }
+
   inspectBrowserAccount(browser: BrowserKind, cookiesFile?: string): Promise<AccountInfo> {
     return this.call(
       'inspect_browser_account',
       { browser, cookiesFile: cookiesFile ?? null },
       'Lectura de cookies y cuenta'
     );
+  }
+
+  openIntegratedLogin(): Promise<void> {
+    return this.call('open_integrated_login', {}, 'Ventana de inicio de sesión');
+  }
+
+  captureIntegratedCookies(browser: BrowserKind): Promise<[string, AccountInfo]> {
+    return this.call('capture_integrated_cookies', { browser }, 'Captura de cookies de sesión');
   }
 
   analyzePlaylist(params: {

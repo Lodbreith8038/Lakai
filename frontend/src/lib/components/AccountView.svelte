@@ -4,16 +4,17 @@
   import type { BrowserKind } from '../types/models';
 
   const browsers: { id: BrowserKind; label: string }[] = [
-    { id: 'firefox', label: 'Firefox' },
     { id: 'chrome', label: 'Chrome' },
-    { id: 'brave', label: 'Brave' },
     { id: 'edge', label: 'Edge' },
+    { id: 'firefox', label: 'Firefox' },
+    { id: 'brave', label: 'Brave' },
     { id: 'opera', label: 'Opera' },
   ];
 
   async function selectBrowser(id: BrowserKind) {
     appStore.selectedBrowser = id;
     appStore.cookiesFile = undefined;
+    appStore.integratedLoginOpen = false;
     await appStore.checkBrowserAccount();
   }
 
@@ -21,16 +22,18 @@
     const file = await lakaiClient.pickCookiesFile();
     if (file) {
       appStore.cookiesFile = file;
+      appStore.integratedLoginOpen = false;
       await appStore.checkBrowserAccount();
     }
   }
 </script>
 
 <section class="card">
-  <h2>1. Elige tu navegador y verifica tu cuenta</h2>
+  <h2>1. Tu navegador y cuenta de YouTube</h2>
   <p class="muted">
-    Selecciona el navegador donde tienes abierta tu cuenta de YouTube. lakai leerá tus cookies para
-    confirmar de qué cuenta descargarás la playlist.
+    lakai selecciona automáticamente tu navegador predeterminado de Windows y revisa tus cookies. Si
+    Windows bloquea la lectura externa en Chrome/Edge, puedes iniciar sesión directo aquí dentro sin
+    instalar otro navegador.
   </p>
 
   <div class="browser-pills">
@@ -50,7 +53,7 @@
       disabled={appStore.loading}
       onclick={pickCookiesFile}
     >
-      {appStore.cookiesFile ? 'cookies.txt cargado ✓' : 'Usar cookies.txt...'}
+      {appStore.cookiesFile ? 'Sesión activa / cookies ✓' : 'Cargar cookies.txt...'}
     </button>
   </div>
 
@@ -110,26 +113,61 @@
 
     {#if appStore.waitingAccountSwitch || !appStore.accountInfo.authenticated}
       <div class="wine-notice" style="margin-top: 16px;">
-        <strong>Modo espera de cambio de cuenta</strong>
-        No cierres lakai para evitar errores en ejecución. Abre tu navegador, cambia a la cuenta de
-        Google correcta en <em>music.youtube.com</em> y <strong>cierra el navegador por completo</strong>
-        para que se guarden las cookies.
-        {#if appStore.accountInfo.blockedByBrowserEncryption}
-          <div style="margin-top: 8px; color: #f5c2c7;">
-            Consejo Windows: Chrome/Edge a veces bloquean la lectura externa de cookies. Si persiste,
-            usa <strong>Firefox</strong> o carga un archivo <strong>cookies.txt</strong>.
+        {#if appStore.integratedLoginOpen}
+          <strong>Inicia sesión en la ventana abierta de lakai</strong>
+          Completa tu inicio de sesión de Google en YouTube Music dentro de la ventana que acaba de
+          abrirse. Cuando ya veas tu biblioteca o tu lista de Me gusta, pulsa el botón de abajo.
+          <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button
+              class="btn-primary"
+              disabled={appStore.loading}
+              onclick={() => appStore.captureIntegratedLogin()}
+            >
+              {appStore.loading ? 'Verificando sesión...' : 'Ya inicié sesión, verificar cuenta'}
+            </button>
+            <button
+              class="btn-secondary"
+              disabled={appStore.loading}
+              onclick={() => appStore.openIntegratedLogin()}
+            >
+              Reabrir ventana
+            </button>
+          </div>
+        {:else}
+          <strong>Modo espera de cuenta (No cierres lakai)</strong>
+          {#if appStore.accountInfo.blockedByBrowserEncryption}
+            Windows bloqueó la lectura directa de cookies en este navegador por su cifrado interno.
+            Pulsa <strong>"Iniciar sesión directo aquí dentro de lakai"</strong> para conectarte sin
+            cambiar de navegador ni exportar nada.
+          {:else}
+            No cierres lakai para evitar errores. Puedes abrir tu navegador predeterminado para
+            cambiar de cuenta y luego cerrarlo por completo, o iniciar sesión directo aquí dentro.
+          {/if}
+
+          <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button
+              class="btn-primary"
+              disabled={appStore.loading}
+              onclick={() => appStore.openIntegratedLogin()}
+            >
+              Iniciar sesión directo aquí dentro de lakai
+            </button>
+            <button
+              class="btn-secondary"
+              disabled={appStore.loading}
+              onclick={() => lakaiClient.openExternalUrl('https://music.youtube.com')}
+            >
+              Abrir en mi navegador
+            </button>
+            <button
+              class="btn-secondary"
+              disabled={appStore.loading}
+              onclick={() => appStore.checkBrowserAccount()}
+            >
+              {appStore.loading ? 'Leyendo cookies...' : 'Ya cambié mi cuenta y reinicié el navegador'}
+            </button>
           </div>
         {/if}
-
-        <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
-          <button
-            class="btn-primary"
-            disabled={appStore.loading}
-            onclick={() => appStore.checkBrowserAccount()}
-          >
-            {appStore.loading ? 'Leyendo cookies...' : 'Ya cambié mi cuenta y reinicié el navegador'}
-          </button>
-        </div>
       </div>
     {/if}
   </section>

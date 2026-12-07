@@ -20,7 +20,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             dependency_commands::check_dependencies,
             dependency_commands::install_missing_dependencies,
+            account_commands::detect_default_browser,
             account_commands::inspect_browser_account,
+            account_commands::open_integrated_login,
+            account_commands::capture_integrated_cookies,
             playlist_commands::analyze_playlist,
             playlist_commands::inspect_disk_space,
             download_commands::check_recoverable_session,
